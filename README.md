@@ -10,7 +10,7 @@ O estudo combina:
 - **Dimensionamento de equipes** para zerar o backlog de ligações em 3 meses.
 - **Plano de ação 5W2H** para as obras e regionais críticas.
 
-Todo o processo foi documentado em um artigo no [Medium](LINK_DO_ARTIGO), onde explico a metodologia, os indicadores e as conclusões.
+Todo o processo foi documentado em um artigo neste repositório, [ARTIGO.md](ARTIGO.md), onde explico a metodologia, os indicadores e as conclusões.
 
 ## Arquivos
 | Arquivo | Conteúdo |
