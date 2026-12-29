@@ -2,6 +2,8 @@
 
 Este projeto aplica técnicas de planejamento e controle de obras e de análise de dados para acompanhar uma carteira de 40 obras de rede elétrica de uma distribuidora de energia (base fictícia, criada para estudo, com dados de jan a out/2026).
 
+**Dashboard interativo:** https://brennerbritoo.github.io/controle-carteira-obras-rede-eletrica/
+
 O estudo combina:
 - **Caminho crítico (CPM)** para o cronograma de uma nova subestação: folgas, impacto de atrasos e onde acelerar.
 - **Valor agregado (EVM)**: SPI, CPI e estimativa de custo final (EAC) em dois cenários.
