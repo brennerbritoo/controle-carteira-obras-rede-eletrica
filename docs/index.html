@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carteira de Obras · Dashboard</title>
+<style>
+:root{--page:#f4f3ef;--card:#fcfcfb;--ink:#0b0b0b;--ink2:#52514e;--line:#e4e3df;--blue:#2a78d6;--orange:#eb6834;--crit:#d03b3b;--muted:#b9b8b3}
+@media (prefers-color-scheme:dark){:root{--page:#111110;--card:#1a1a19;--ink:#fff;--ink2:#c3c2b7;--line:#33332f;--blue:#3987e5;--orange:#d95926;--crit:#e25555;--muted:#55544f}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:15px/1.45 system-ui,"Segoe UI",sans-serif}
+main{max-width:1080px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:24px;margin:0}h2{font-size:16px;margin:0 0 12px}
+p.sub,.nota{color:var(--ink2);margin:4px 0}.nota{font-size:13px;margin-top:10px}
+a{color:var(--blue)}
+.filtros{display:flex;flex-wrap:wrap;gap:12px;margin:18px 0}
+label{display:flex;flex-direction:column;font-size:12px;color:var(--ink2);gap:4px}
+select,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+button{cursor:pointer;align-self:flex-end}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+.kpis .card span{font-size:12px;color:var(--ink2)}.kpis .card b{display:block;font-size:22px}
+.grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:12px;margin-top:12px}
+.larga{margin-top:12px}
+svg{width:100%;height:auto;display:block}svg text{fill:var(--ink2);font-size:12px}
+.legenda{display:flex;flex-wrap:wrap;gap:16px;font-size:12px;color:var(--ink2);margin-bottom:8px}
+.legenda i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;background:var(--blue)}
+.legenda i.o{background:var(--orange)}.legenda i.c{background:var(--crit)}.legenda i.m{background:var(--muted)}
+.lin{display:grid;grid-template-columns:130px 1fr 118px;gap:8px;align-items:center;margin:8px 0;font-size:13px}
+.trilho{height:18px;position:relative;display:block}
+.barra{display:block;height:100%;background:var(--blue);border-radius:0 4px 4px 0;min-width:2px}
+.barra.c{background:var(--crit)}.barra.o{background:var(--orange)}
+.meta{position:absolute;top:-4px;bottom:-4px;border-left:1px dashed var(--ink2)}
+.duas .trilho{height:auto}.duas .barra{height:10px;margin:2px 0}
+.tabela{overflow:auto;max-height:420px}table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{color:var(--ink2);font-weight:600;position:sticky;top:0;background:var(--card);cursor:pointer}
+th:nth-child(-n+4),td:nth-child(-n+4){text-align:left}td.ruim{color:var(--crit);font-weight:700}
+.sim{display:grid;grid-template-columns:190px 1fr 96px;gap:10px;align-items:center;margin:6px 0;font-size:13px}
+input[type=range]{width:100%;accent-color:var(--blue)}
+#dica{position:fixed;pointer-events:none;background:var(--ink);color:var(--card);padding:6px 9px;border-radius:6px;font-size:12px;display:none;z-index:9;white-space:pre-line}
+@media (max-width:560px){.lin{grid-template-columns:96px 1fr 96px}.sim{grid-template-columns:1fr 1fr 70px}}
+</style>
+</head>
+<body>
+<main>
+<h1>Controle da Carteira de Obras de Rede Elétrica</h1>
+<p class="sub">Base fictícia criada para estudo. Data de corte: 31/10/2026.
+<a href="https://github.com/brennerbritoo/controle-carteira-obras-rede-eletrica">Código</a> ·
+<a href="https://medium.com/@brenner.britoo/controle-da-carteira-de-obras-de-rede-el%C3%A9trica-caminho-cr%C3%ADtico-valor-agregado-e-dimensionamento-e1883ab42c0a">Artigo</a></p>
+<div class="filtros">
+  <label>Regional<select id="fReg"></select></label>
+  <label>Empreiteira<select id="fEmp"></select></label>
+  <label>Tipo de obra<select id="fTipo"></select></label>
+  <button id="limpar">Limpar filtros</button>
+</div>
+<div class="kpis" id="kpis"></div>
+<section class="card larga"><h2>Curva S: avanço físico acumulado (ponderado pelo CAPEX)</h2>
+  <div class="legenda"><span><i></i>Previsto</span><span><i class="o"></i>Real</span></div><div id="curva"></div></section>
+<div class="grade">
+  <section class="card"><h2>SPI (prazo) por regional</h2><div id="spiReg"></div><p class="nota">Linha tracejada: meta 0,90. Em vermelho: abaixo da meta. Só obras em execução.</p></section>
+  <section class="card"><h2>SPI (prazo) por empreiteira</h2><div id="spiEmp"></div><p class="nota">SPI = valor agregado ÷ valor planejado.</p></section>
+</div>
+<section class="card larga"><h2>Obras em execução</h2><div class="tabela"><table id="tab"></table></div>
+  <p class="nota">Clique no título de uma coluna para ordenar.</p></section>
+<section class="card larga"><h2>Equipes para zerar o backlog de ligações</h2>
+  <div class="sim"><label for="prazo">Prazo para zerar</label><input type="range" id="prazo" min="1" max="6" value="3"><span id="prazoTxt"></span></div>
+  <div class="legenda"><span><i></i>Disponíveis</span><span><i class="o"></i>Necessárias</span></div><div id="equipes"></div>
+  <p class="nota">Só o filtro de regional se aplica aqui.</p></section>
+<section class="card larga"><h2>Caminho crítico da nova subestação: simule atrasos</h2>
+  <div class="legenda"><span><i class="c"></i>Crítica (folga 0)</span><span><i></i>Com folga</span><span><i class="m"></i>Folga</span></div>
+  <div id="gantt"></div><p id="cpmRes"></p><div id="atrasos"></div>
+  <p class="nota">Mova uma barra para somar dias de atraso à atividade. Os filtros não se aplicam aqui.</p></section>
+<section class="card larga"><h2>Valor agregado: simulador de custo final de uma obra</h2>
+  <div id="evm"></div><p id="evmRes"></p>
+  <p class="nota">Exemplo com orçamento de R$ 2.000.000. Otimista: o desvio de custo não se repete. Tendência: o ritmo de custo atual (CPI) continua.</p></section>
+</main>
+<div id="dica"></div>
+<script>
+const D = {"obras": [["OB001", "Sul", "Substituição de postes e cabos", "Empreiteira Alfa", 376000.0, "Em execução", null, "2026-11-30"], ["OB002", "Leste", "Expansão de rede MT", "Empreiteira Beta", 1486000.0, "Em execução", null, "2027-03-02"], ["OB003", "Sudoeste", "Reforço de rede BT", "Empreiteira Beta", 316000.0, "Concluída", "2026-07-31", "2026-05-31"], ["OB004", "Norte", "Substituição de postes e cabos", "Empreiteira Alfa", 511000.0, "Em execução", null, "2026-12-31"], ["OB005", "Norte", "Substituição de postes e cabos", "Empreiteira Alfa", 587000.0, "Concluída", "2026-08-31", "2026-07-30"], ["OB006", "Sudoeste", "Reforço de rede BT", "Empreiteira Beta", 351000.0, "Em execução", null, "2026-12-30"], ["OB007", "Sul", "Substituição de postes e cabos", "Empreiteira Gama", 355000.0, "Concluída", "2026-10-31", "2026-10-15"], ["OB008", "Norte", "Ligação de cliente (média tensão)", "Empreiteira Delta", 200000.0, "Concluída", "2026-08-31", "2026-07-30"], ["OB009", "Sudoeste", "Ligação de cliente (média tensão)", "Empreiteira Gama", 160000.0, "Concluída", "2026-10-31", "2026-10-15"], ["OB010", "Norte", "Expansão de rede MT", "Empreiteira Alfa", 1468000.0, "Em execução", null, "2027-04-14"], ["OB011", "Sul", "Reforço de rede BT", "Empreiteira Gama", 238000.0, "Em execução", null, "2026-10-15"], ["OB012", "Sudoeste", "Expansão de rede MT", "Empreiteira Alfa", 930000.0, "Em execução", null, "2026-11-15"], ["OB013", "Norte", "Expansão de rede MT", "Empreiteira Alfa", 1805000.0, "Em execução", null, "2027-01-14"], ["OB014", "Sul", "Expansão de rede MT", "Empreiteira Delta", 2150000.0, "Em execução", null, "2026-09-15"], ["OB015", "Metropolitana", "Ligação de cliente (média tensão)", "Empreiteira Beta", 156000.0, "Concluída", "2026-09-30", "2026-07-30"], ["OB016", "Sudoeste", "Ligação de cliente (média tensão)", "Empreiteira Delta", 110000.0, "Concluída", "2026-06-30", "2026-06-30"], ["OB017", "Norte", "Ligação de cliente (média tensão)", "Empreiteira Delta", 190000.0, "Concluída", "2026-05-31", "2026-04-30"], ["OB018", "Leste", "Expansão de rede MT", "Empreiteira Alfa", 1664000.0, "Em execução", null, "2027-01-30"], ["OB019", "Sudoeste", "Expansão de rede MT", "Empreiteira Alfa", 2146000.0, "Em execução", null, "2026-12-15"], ["OB020", "Norte", "Ligação de cliente (média tensão)", "Empreiteira Beta", 160000.0, "Em execução", null, "2026-11-30"], ["OB021", "Sul", "Substituição de postes e cabos", "Empreiteira Beta", 558000.0, "Concluída", "2026-07-31", "2026-07-30"], ["OB022", "Metropolitana", "Substituição de postes e cabos", "Empreiteira Delta", 243000.0, "Em execução", null, "2026-09-30"], ["OB023", "Leste", "Substituição de postes e cabos", "Empreiteira Gama", 523000.0, "Concluída", "2026-10-31", "2026-10-15"], ["OB024", "Leste", "Expansão de rede MT", "Empreiteira Beta", 958000.0, "Em execução", null, "2027-02-14"], ["OB025", "Sudoeste", "Substituição de postes e cabos", "Empreiteira Beta", 408000.0, "Concluída", "2026-08-31", "2026-07-30"], ["OB026", "Metropolitana", "Reforço de rede BT", "Empreiteira Alfa", 431000.0, "Em execução", null, "2027-02-14"], ["OB027", "Norte", "Ligação de cliente (média tensão)", "Empreiteira Delta", 229000.0, "Concluída", "2026-05-31", "2026-04-15"], ["OB028", "Sul", "Expansão de rede MT", "Empreiteira Alfa", 1199000.0, "Em execução", null, "2026-08-31"], ["OB029", "Sudoeste", "Ligação de cliente (média tensão)", "Empreiteira Alfa", 114000.0, "Em execução", null, "2026-12-15"], ["OB030", "Metropolitana", "Ligação de cliente (média tensão)", "Empreiteira Delta", 193000.0, "Concluída", "2026-06-30", "2026-06-14"], ["OB031", "Norte", "Ligação de cliente (média tensão)", "Empreiteira Alfa", 98000.0, "Concluída", "2026-09-30", "2026-06-30"], ["OB032", "Metropolitana", "Reforço de rede BT", "Empreiteira Alfa", 385000.0, "Em execução", null, "2027-01-14"], ["OB033", "Sul", "Ligação de cliente (média tensão)", "Empreiteira Beta", 183000.0, "Em execução", null, "2026-12-15"], ["OB034", "Sudoeste", "Reforço de rede BT", "Empreiteira Alfa", 224000.0, "Em execução", null, "2026-09-14"], ["OB035", "Norte", "Ligação de cliente (média tensão)", "Empreiteira Delta", 105000.0, "Concluída", "2026-10-31", "2026-08-31"], ["OB036", "Metropolitana", "Expansão de rede MT", "Empreiteira Alfa", 1050000.0, "Em execução", null, "2026-11-30"], ["OB037", "Sul", "Ligação de cliente (média tensão)", "Empreiteira Gama", 147000.0, "Concluída", "2026-08-31", "2026-07-15"], ["OB038", "Norte", "Reforço de rede BT", "Empreiteira Gama", 225000.0, "Concluída", "2026-09-30", "2026-08-31"], ["OB039", "Sudoeste", "Expansão de rede MT", "Empreiteira Delta", 2102000.0, "Em execução", null, "2026-10-30"], ["OB040", "Sul", "Ligação de cliente (média tensão)", "Empreiteira Alfa", 212000.0, "Em execução", null, "2026-10-30"]], "av": [["OB001", "2026-07", 7.4, 7.4, 29800.0], ["OB001", "2026-08", 50.4, 50.4, 202800.0], ["OB001", "2026-09", 92.3, 92.3, 371400.0], ["OB001", "2026-10", 99.4, 99.4, 400000.0], ["OB002", "2026-05", 2.0, 0.9, 14700.0], ["OB002", "2026-06", 5.7, 2.0, 32600.0], ["OB002", "2026-07", 15.8, 4.5, 73400.0], ["OB002", "2026-08", 36.8, 9.8, 159800.0], ["OB002", "2026-09", 63.5, 19.8, 322900.0], ["OB002", "2026-10", 84.4, 36.5, 595200.0], ["OB003", "2026-01", 4.6, 2.1, 6700.0], ["OB003", "2026-02", 23.4, 9.9, 31500.0], ["OB003", "2026-03", 70.2, 40.1, 127400.0], ["OB003", "2026-04", 94.4, 79.3, 252000.0], ["OB003", "2026-05", 99.2, 95.9, 304700.0], ["OB003", "2026-06", 100.0, 99.3, 315500.0], ["OB003", "2026-07", 100.0, 100.0, 317700.0], ["OB003", "2026-08", 100.0, 100.0, 317700.0], ["OB003", "2026-09", 100.0, 100.0, 317700.0], ["OB003", "2026-10", 100.0, 100.0, 317700.0], ["OB004", "2026-07", 3.4, 2.5, 14000.0], ["OB004", "2026-08", 16.0, 9.3, 52000.0], ["OB004", "2026-09", 49.7, 28.3, 158300.0], ["OB004", "2026-10", 84.4, 61.2, 342300.0], ["OB005", "2026-03", 7.4, 4.1, 25300.0], ["OB005", "2026-04", 48.4, 21.1, 130200.0], ["OB005", "2026-05", 92.3, 64.2, 396000.0], ["OB005", "2026-06", 99.3, 91.9, 566900.0], ["OB005", "2026-07", 100.0, 98.7, 608800.0], ["OB005", "2026-08", 100.0, 100.0, 616900.0], ["OB005", "2026-09", 100.0, 100.0, 616900.0], ["OB005", "2026-10", 100.0, 100.0, 616900.0], ["OB006", "2026-08", 7.4, 2.5, 8800.0], ["OB006", "2026-09", 48.4, 15.4, 54400.0], ["OB006", "2026-10", 92.3, 58.5, 206700.0], ["OB007", "2026-03", 3.4, 2.4, 9100.0], ["OB007", "2026-04", 15.3, 8.3, 31400.0], ["OB007", "2026-05", 49.7, 25.6, 96800.0], ["OB007", "2026-06", 83.7, 55.7, 210700.0], ["OB007", "2026-07", 96.6, 82.8, 313200.0], ["OB007", "2026-08", 99.4, 94.8, 358600.0], ["OB007", "2026-09", 100.0, 98.5, 372500.0], ["OB007", "2026-10", 100.0, 100.0, 378200.0], ["OB008", "2026-03", 7.4, 2.4, 5700.0], ["OB008", "2026-04", 48.4, 14.5, 34200.0], ["OB008", "2026-05", 92.3, 55.5, 130900.0], ["OB008", "2026-06", 99.3, 89.6, 211400.0], ["OB008", "2026-07", 100.0, 98.5, 232400.0], ["OB008", "2026-08", 100.0, 100.0, 235900.0], ["OB008", "2026-09", 100.0, 100.0, 235900.0], ["OB008", "2026-10", 100.0, 100.0, 235900.0], ["OB009", "2026-05", 7.4, 2.4, 4300.0], ["OB009", "2026-06", 48.4, 15.2, 27200.0], ["OB009", "2026-07", 92.3, 57.8, 103300.0], ["OB009", "2026-08", 99.4, 91.3, 163200.0], ["OB009", "2026-09", 100.0, 98.7, 176400.0], ["OB009", "2026-10", 100.0, 100.0, 178700.0], ["OB010", "2026-08", 2.7, 0.0, 0.0], ["OB010", "2026-09", 10.2, 2.1, 30400.0], ["OB010", "2026-10", 32.7, 8.6, 124500.0], ["OB011", "2026-06", 6.8, 1.2, 3000.0], ["OB011", "2026-07", 48.4, 8.4, 20700.0], ["OB011", "2026-08", 92.3, 40.9, 100800.0], ["OB011", "2026-09", 99.3, 83.1, 204800.0], ["OB011", "2026-10", 100.0, 97.4, 240000.0], ["OB012", "2026-01", 1.8, 0.9, 8900.0], ["OB012", "2026-02", 4.3, 2.1, 20700.0], ["OB012", "2026-03", 11.2, 5.2, 51300.0], ["OB012", "2026-04", 25.2, 11.9, 117400.0], ["OB012", "2026-05", 48.4, 25.8, 254600.0], ["OB012", "2026-06", 71.5, 46.3, 456900.0], ["OB012", "2026-07", 87.4, 68.8, 678900.0], ["OB012", "2026-08", 95.1, 85.0, 838700.0], ["OB012", "2026-09", 98.1, 93.3, 920600.0], ["OB012", "2026-10", 99.3, 97.3, 960100.0], ["OB013", "2026-04", 2.2, 1.9, 31700.0], ["OB013", "2026-05", 7.4, 5.5, 91800.0], ["OB013", "2026-06", 21.4, 14.5, 242100.0], ["OB013", "2026-07", 49.4, 34.0, 567700.0], ["OB013", "2026-08", 77.7, 61.0, 1018500.0], ["OB013", "2026-09", 92.3, 82.1, 1370800.0], ["OB013", "2026-10", 97.7, 93.3, 1557800.0], ["OB014", "2026-03", 3.4, 1.9, 42100.0], ["OB014", "2026-04", 15.3, 5.5, 122000.0], ["OB014", "2026-05", 49.7, 15.0, 332700.0], ["OB014", "2026-06", 83.7, 34.1, 756200.0], ["OB014", "2026-07", 96.6, 61.2, 1357200.0], ["OB014", "2026-08", 99.4, 82.7, 1834100.0], ["OB014", "2026-09", 100.0, 93.4, 2071400.0], ["OB014", "2026-10", 100.0, 97.7, 2166700.0], ["OB015", "2026-03", 7.4, 0.0, 0.0], ["OB015", "2026-04", 48.4, 3.2, 4600.0], ["OB015", "2026-05", 92.3, 19.1, 27500.0], ["OB015", "2026-06", 99.3, 61.4, 88300.0], ["OB015", "2026-07", 100.0, 91.9, 132200.0], ["OB015", "2026-08", 100.0, 98.8, 142100.0], ["OB015", "2026-09", 100.0, 100.0, 143800.0], ["OB015", "2026-10", 100.0, 100.0, 143800.0], ["OB016", "2026-04", 44.3, 18.5, 21600.0], ["OB016", "2026-05", 99.2, 90.6, 105800.0], ["OB016", "2026-06", 100.0, 100.0, 116800.0], ["OB016", "2026-07", 100.0, 100.0, 116800.0], ["OB016", "2026-08", 100.0, 100.0, 116800.0], ["OB016", "2026-09", 100.0, 100.0, 116800.0], ["OB016", "2026-10", 100.0, 100.0, 116800.0], ["OB017", "2026-01", 15.3, 5.4, 11600.0], ["OB017", "2026-02", 79.6, 29.7, 63600.0], ["OB017", "2026-03", 99.1, 79.4, 170000.0], ["OB017", "2026-04", 100.0, 97.0, 207700.0], ["OB017", "2026-05", 100.0, 100.0, 214100.0], ["OB017", "2026-06", 100.0, 100.0, 214100.0], ["OB017", "2026-07", 100.0, 100.0, 214100.0], ["OB017", "2026-08", 100.0, 100.0, 214100.0], ["OB017", "2026-09", 100.0, 100.0, 214100.0], ["OB017", "2026-10", 100.0, 100.0, 214100.0], ["OB018", "2026-07", 3.4, 0.0, 0.0], ["OB018", "2026-08", 16.0, 2.7, 49900.0], ["OB018", "2026-09", 49.7, 12.7, 234700.0], ["OB018", "2026-10", 84.4, 44.3, 818800.0], ["OB019", "2026-04", 2.2, 1.5, 41600.0], ["OB019", "2026-05", 7.4, 3.4, 94400.0], ["OB019", "2026-06", 21.4, 7.6, 210900.0], ["OB019", "2026-07", 49.4, 16.3, 452300.0], ["OB019", "2026-08", 77.7, 31.5, 874100.0], ["OB019", "2026-09", 92.3, 51.5, 1429100.0], ["OB019", "2026-10", 97.7, 71.5, 1984100.0], ["OB020", "2026-07", 7.4, 3.1, 5200.0], ["OB020", "2026-08", 50.4, 25.9, 43500.0], ["OB020", "2026-09", 92.3, 78.1, 131100.0], ["OB020", "2026-10", 99.4, 97.5, 163600.0], ["OB021", "2026-02", 3.8, 3.4, 20000.0], ["OB021", "2026-03", 23.4, 18.6, 109600.0], ["OB021", "2026-04", 68.8, 58.7, 345800.0], ["OB021", "2026-05", 94.4, 90.3, 531900.0], ["OB021", "2026-06", 99.2, 98.3, 579100.0], ["OB021", "2026-07", 100.0, 100.0, 589100.0], ["OB021", "2026-08", 100.0, 100.0, 589100.0], ["OB021", "2026-09", 100.0, 100.0, 589100.0], ["OB021", "2026-10", 100.0, 100.0, 589100.0], ["OB022", "2026-05", 4.6, 3.4, 10200.0], ["OB022", "2026-06", 25.9, 15.2, 45400.0], ["OB022", "2026-07", 72.8, 49.3, 147400.0], ["OB022", "2026-08", 95.4, 84.1, 251400.0], ["OB022", "2026-09", 99.3, 96.5, 288500.0], ["OB022", "2026-10", 100.0, 99.3, 296900.0], ["OB023", "2026-03", 3.4, 2.8, 15500.0], ["OB023", "2026-04", 15.3, 10.9, 60200.0], ["OB023", "2026-05", 49.7, 35.3, 195100.0], ["OB023", "2026-06", 83.7, 70.0, 386900.0], ["OB023", "2026-07", 96.6, 91.2, 504000.0], ["OB023", "2026-08", 99.4, 97.9, 541100.0], ["OB023", "2026-09", 100.0, 99.5, 549900.0], ["OB023", "2026-10", 100.0, 100.0, 552700.0], ["OB024", "2026-03", 1.8, 1.3, 13400.0], ["OB024", "2026-04", 4.6, 2.7, 27700.0], ["OB024", "2026-05", 11.9, 5.3, 54500.0], ["OB024", "2026-06", 26.5, 10.1, 103800.0], ["OB024", "2026-07", 50.0, 18.8, 193200.0], ["OB024", "2026-08", 73.5, 32.3, 332000.0], ["OB024", "2026-09", 88.1, 49.0, 503600.0], ["OB024", "2026-10", 95.4, 66.4, 682400.0], ["OB025", "2026-03", 7.4, 2.3, 10300.0], ["OB025", "2026-04", 48.4, 12.7, 56700.0], ["OB025", "2026-05", 92.3, 49.6, 221500.0], ["OB025", "2026-06", 99.3, 86.1, 384400.0], ["OB025", "2026-07", 100.0, 97.7, 436200.0], ["OB025", "2026-08", 100.0, 100.0, 446500.0], ["OB025", "2026-09", 100.0, 100.0, 446500.0], ["OB025", "2026-10", 100.0, 100.0, 446500.0], ["OB026", "2026-08", 4.6, 3.7, 16400.0], ["OB026", "2026-09", 25.9, 18.1, 80300.0], ["OB026", "2026-10", 72.8, 57.3, 254200.0], ["OB027", "2026-02", 36.4, 1.7, 4100.0], ["OB027", "2026-03", 98.9, 49.3, 119600.0], ["OB027", "2026-04", 100.0, 98.0, 237800.0], ["OB027", "2026-05", 100.0, 100.0, 242600.0], ["OB027", "2026-06", 100.0, 100.0, 242600.0], ["OB027", "2026-07", 100.0, 100.0, 242600.0], ["OB027", "2026-08", 100.0, 100.0, 242600.0], ["OB027", "2026-09", 100.0, 100.0, 242600.0], ["OB027", "2026-10", 100.0, 100.0, 242600.0], ["OB028", "2026-03", 3.4, 0.0, 0.0], ["OB028", "2026-04", 15.3, 2.2, 26200.0], ["OB028", "2026-05", 49.7, 8.8, 104700.0], ["OB028", "2026-06", 83.7, 28.7, 341500.0], ["OB028", "2026-07", 96.6, 63.8, 759300.0], ["OB028", "2026-08", 99.4, 88.5, 1053200.0], ["OB028", "2026-09", 100.0, 97.0, 1154400.0], ["OB028", "2026-10", 100.0, 99.3, 1181700.0], ["OB029", "2026-07", 7.4, 1.3, 1500.0], ["OB029", "2026-08", 50.4, 10.9, 12700.0], ["OB029", "2026-09", 92.3, 50.3, 58600.0], ["OB029", "2026-10", 99.4, 90.0, 104800.0], ["OB030", "2026-03", 48.4, 0.0, 0.0], ["OB030", "2026-04", 99.2, 14.2, 29600.0], ["OB030", "2026-05", 100.0, 89.8, 187100.0], ["OB030", "2026-06", 100.0, 100.0, 208300.0], ["OB030", "2026-07", 100.0, 100.0, 208300.0], ["OB030", "2026-08", 100.0, 100.0, 208300.0], ["OB030", "2026-09", 100.0, 100.0, 208300.0], ["OB030", "2026-10", 100.0, 100.0, 208300.0], ["OB031", "2026-02", 5.8, 0.0, 0.0], ["OB031", "2026-03", 44.3, 2.4, 2300.0], ["OB031", "2026-04", 90.4, 11.8, 11500.0], ["OB031", "2026-05", 99.2, 43.3, 42100.0], ["OB031", "2026-06", 100.0, 80.5, 78200.0], ["OB031", "2026-07", 100.0, 96.0, 93300.0], ["OB031", "2026-08", 100.0, 99.3, 96500.0], ["OB031", "2026-09", 100.0, 100.0, 97200.0], ["OB031", "2026-10", 100.0, 100.0, 97200.0], ["OB032", "2026-07", 4.6, 4.2, 14900.0], ["OB032", "2026-08", 27.2, 23.2, 82200.0], ["OB032", "2026-09", 72.8, 66.2, 234500.0], ["OB032", "2026-10", 95.4, 93.1, 329800.0], ["OB033", "2026-07", 7.4, 7.0, 13500.0], ["OB033", "2026-08", 50.4, 48.0, 92400.0], ["OB033", "2026-09", 92.3, 91.2, 175700.0], ["OB033", "2026-10", 99.4, 99.2, 191100.0], ["OB034", "2026-03", 4.6, 0.0, 0.0], ["OB034", "2026-04", 25.9, 1.8, 3900.0], ["OB034", "2026-05", 72.8, 6.1, 13200.0], ["OB034", "2026-06", 95.1, 18.0, 39000.0], ["OB034", "2026-07", 99.3, 43.5, 94200.0], ["OB034", "2026-08", 100.0, 73.0, 158000.0], ["OB034", "2026-09", 100.0, 90.1, 195000.0], ["OB034", "2026-10", 100.0, 97.0, 210000.0], ["OB035", "2026-07", 48.4, 17.0, 19500.0], ["OB035", "2026-08", 99.4, 87.5, 100600.0], ["OB035", "2026-09", 100.0, 99.5, 114400.0], ["OB035", "2026-10", 100.0, 100.0, 115000.0], ["OB036", "2026-05", 2.7, 2.5, 28800.0], ["OB036", "2026-06", 10.2, 8.6, 99100.0], ["OB036", "2026-07", 32.7, 26.7, 307700.0], ["OB036", "2026-08", 67.5, 58.7, 676600.0], ["OB036", "2026-09", 89.5, 84.1, 969300.0], ["OB036", "2026-10", 97.3, 95.4, 1099600.0], ["OB037", "2026-03", 7.4, 0.0, 0.0], ["OB037", "2026-04", 48.4, 4.6, 7300.0], ["OB037", "2026-05", 92.3, 35.6, 56800.0], ["OB037", "2026-06", 99.3, 85.5, 136400.0], ["OB037", "2026-07", 100.0, 98.5, 157100.0], ["OB037", "2026-08", 100.0, 100.0, 159500.0], ["OB037", "2026-09", 100.0, 100.0, 159500.0], ["OB037", "2026-10", 100.0, 100.0, 159500.0], ["OB038", "2026-06", 13.9, 13.9, 36100.0], ["OB038", "2026-07", 82.9, 82.9, 215500.0], ["OB038", "2026-08", 99.3, 99.3, 258100.0], ["OB038", "2026-09", 100.0, 100.0, 259900.0], ["OB038", "2026-10", 100.0, 100.0, 259900.0], ["OB039", "2026-01", 2.0, 0.0, 0.0], ["OB039", "2026-02", 5.3, 1.4, 30100.0], ["OB039", "2026-03", 14.8, 3.6, 77400.0], ["OB039", "2026-04", 34.3, 8.7, 186900.0], ["OB039", "2026-05", 61.8, 20.2, 434100.0], ["OB039", "2026-06", 82.9, 39.4, 846600.0], ["OB039", "2026-07", 93.8, 63.3, 1360200.0], ["OB039", "2026-08", 97.9, 82.1, 1764200.0], ["OB039", "2026-09", 99.3, 92.2, 1981200.0], ["OB039", "2026-10", 100.0, 96.9, 2082200.0], ["OB040", "2026-06", 6.8, 3.6, 7000.0], ["OB040", "2026-07", 48.4, 18.8, 36700.0], ["OB040", "2026-08", 92.3, 59.0, 115100.0], ["OB040", "2026-09", 99.3, 89.4, 174400.0], ["OB040", "2026-10", 100.0, 98.1, 191300.0]], "eq": [["Metropolitana", 14, 1.6, 60], ["Norte", 6, 1.5, 36], ["Sul", 7, 1.5, 30], ["Sudoeste", 5, 1.4, 22], ["Leste", 5, 1.5, 28]]};
+const $ = id => document.getElementById(id);
+const NOMES = ["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
+const num = (v, c = 0) => v.toLocaleString("pt-BR", {minimumFractionDigits: c, maximumFractionDigits: c});
+const nd = (v, c = 2) => isFinite(v) ? num(v, c) : "–";
+const mi = v => "R$ " + num(v / 1e6, 1) + " mi";
+const soma = a => a.reduce((x, y) => x + y, 0);
+const obras = D.obras.map(([id, reg, tipo, emp, capex, status, fim, prazo]) => ({id, reg, tipo, emp, capex, status, fim, prazo, av: []}));
+const porId = Object.fromEntries(obras.map(o => [o.id, o]));
+D.av.forEach(([id, mes, fp, fr, ac]) => porId[id].av.push({mes, fp, fr, ac}));
+obras.forEach(o => { const u = o.av[o.av.length - 1];
+  Object.assign(o, {fp: u.fp, fr: u.fr, ac: u.ac, pv: o.capex * u.fp / 100, ev: o.capex * u.fr / 100});
+  o.spi = o.ev / o.pv; o.cpi = o.ev / o.ac; });
+const meses = [...new Set(D.av.map(r => r[1]))].sort();
+const spiDe = l => soma(l.map(o => o.ev)) / soma(l.map(o => o.pv));
+
+function barrasSpi(alvo, lista, campo) {
+  const g = [...new Set(lista.map(o => o[campo]))].map(n => { const l = lista.filter(o => o[campo] === n); return {n, l, v: spiDe(l)}; }).sort((a, b) => a.v - b.v);
+  const max = Math.max(1.1, ...g.map(x => x.v));
+  $(alvo).innerHTML = g.map(x => `<div class="lin" data-dica="${x.n}\nSPI: ${nd(x.v)}\n${x.l.length} obras em execução"><span>${x.n}</span>
+    <span class="trilho"><span class="barra ${x.v < .9 ? "c" : ""}" style="width:${x.v / max * 100}%"></span><span class="meta" style="left:${.9 / max * 100}%"></span></span>
+    <span>${nd(x.v)}${x.v < .9 ? " ▼" : ""} (${x.l.length})</span></div>`).join("") || "<p class='nota'>Sem obras em execução neste filtro.</p>";
+}
+
+function curvaS(lista) {
+  if (!lista.length) { $("curva").innerHTML = "<p class='nota'>Nenhuma obra neste filtro.</p>"; return; }
+  const total = soma(lista.map(o => o.capex));
+  const pts = meses.map(m => { let p = 0, r = 0; lista.forEach(o => { const h = o.av.filter(a => a.mes <= m).pop();
+    if (h) { p += h.fp * o.capex; r += h.fr * o.capex; } }); return {m, p: p / total, r: r / total}; });
+  const W = 1000, H = 280, x = i => 44 + i * (W - 110) / (meses.length - 1), y = v => 250 - v * 2.3;
+  const linha = (k, cor) => `<polyline fill="none" stroke="var(--${cor})" stroke-width="2.5" points="${pts.map((p, i) => x(i) + "," + y(p[k])).join(" ")}"/>` +
+    pts.map((p, i) => `<circle cx="${x(i)}" cy="${y(p[k])}" r="4.5" fill="var(--${cor})"/>`).join("");
+  const u = pts[pts.length - 1];
+  $("curva").innerHTML = `<svg viewBox="0 0 ${W} ${H}">` +
+    [0, 25, 50, 75, 100].map(v => `<line x1="44" x2="${W - 66}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="4" y="${y(v) + 4}">${v}%</text>`).join("") +
+    linha("p", "blue") + linha("r", "orange") +
+    `<text x="${W - 58}" y="${y(u.p) - 2}">${num(u.p, 1)}%</text><text x="${W - 58}" y="${y(u.r) + 12}">${num(u.r, 1)}%</text>` +
+    pts.map((p, i) => `<text x="${x(i)}" y="272" text-anchor="middle">${NOMES[+p.m.slice(5) - 1]}</text>
+      <rect x="${x(i) - 30}" y="10" width="60" height="245" fill="transparent" data-dica="${NOMES[+p.m.slice(5) - 1]}/26\nPrevisto: ${num(p.p, 1)}%\nReal: ${num(p.r, 1)}%\nDiferença: ${num(p.p - p.r, 1)} p.p."/>`).join("") + "</svg>";
+}
+
+let ordem = {k: "spi", d: 1};
+const COLS = [["id","Obra"],["reg","Regional"],["tipo","Tipo"],["emp","Empreiteira"],["capex","CAPEX"],["fp","% previsto"],["fr","% real"],["spi","SPI"],["cpi","CPI"]];
+function tabela(ex) {
+  const l = [...ex].sort((a, b) => { const x = a[ordem.k], y = b[ordem.k];
+    return ordem.d * (typeof x === "string" ? x.localeCompare(y) : (isFinite(x) ? x : 1e9) - (isFinite(y) ? y : 1e9)); });
+  $("tab").innerHTML = "<tr>" + COLS.map(([k, n]) => `<th data-k="${k}">${n}${ordem.k === k ? (ordem.d > 0 ? " ▲" : " ▼") : ""}</th>`).join("") + "</tr>" +
+    l.map(o => `<tr><td>${o.id}</td><td>${o.reg}</td><td>${o.tipo}</td><td>${o.emp}</td><td>R$ ${num(o.capex)}</td><td>${num(o.fp, 1)}</td><td>${num(o.fr, 1)}</td>
+    <td class="${o.spi < .9 ? "ruim" : ""}">${nd(o.spi)}</td><td>${nd(o.cpi)}</td></tr>`).join("");
+  document.querySelectorAll("th[data-k]").forEach(th => th.onclick = () => {
+    ordem = {k: th.dataset.k, d: ordem.k === th.dataset.k ? -ordem.d : 1}; tabela(ex); });
+}
+
+function equipes() {
+  const m = +$("prazo").value, reg = $("fReg").value;
+  $("prazoTxt").textContent = m + (m > 1 ? " meses" : " mês");
+  const l = D.eq.filter(e => !reg || e[0] === reg).map(([r, disp, prod, back]) => ({r, disp, back, nec: Math.ceil(back / (prod * m) - 1e-9)}))
+    .sort((a, b) => (a.disp - a.nec) - (b.disp - b.nec));
+  const max = Math.max(...D.eq.map(e => Math.max(e[1], Math.ceil(e[3] / (e[2] * m)))));
+  $("equipes").innerHTML = l.map(e => { const s = e.disp - e.nec;
+    return `<div class="lin duas" data-dica="${e.r}\nBacklog: ${e.back} ligações\nDisponíveis: ${e.disp}\nNecessárias: ${e.nec}"><span>${e.r}</span>
+    <span class="trilho"><span class="barra" style="width:${e.disp / max * 100}%"></span><span class="barra o" style="width:${e.nec / max * 100}%"></span></span>
+    <span>${s < 0 ? "▼ faltam " + -s : s > 0 ? "sobram " + s : "equilibrado"}</span></div>`; }).join("");
+}
+
+const ATIV = [["A","Projeto executivo",10,[]],["B","Licenciamento ambiental",20,["A"]],["C","Compra do transformador",45,["A"]],
+  ["D","Terraplenagem",15,["B"]],["E","Obras civis",25,["D"]],["F","Montagem eletromecânica",20,["C","E"]],
+  ["G","Linha de conexão",30,["B"]],["H","Comissionamento e testes",7,["F","G"]],["I","Energização",2,["H"]]];
+function cpm() {
+  const t = {};
+  ATIV.forEach(([k, n, d, pre], i) => { const dur = d + +$("a" + i).value, es = Math.max(0, ...pre.map(p => t[p].ef));
+    $("at" + i).textContent = "+" + $("a" + i).value + " dias"; t[k] = {k, n, dur, es, ef: es + dur, pre}; });
+  const fim = Math.max(...Object.values(t).map(a => a.ef));
+  [...ATIV].reverse().forEach(([k]) => { const suc = ATIV.filter(a => a[3].includes(k)).map(a => t[a[0]].ls);
+    t[k].lf = suc.length ? Math.min(...suc) : fim; t[k].ls = t[k].lf - t[k].dur; t[k].folga = t[k].lf - t[k].ef; });
+  const W = 1000, x = v => 210 + v * (W - 225) / Math.max(fim, 99);
+  $("gantt").innerHTML = `<svg viewBox="0 0 ${W} ${ATIV.length * 30 + 6}">` + Object.values(t).map((a, i) => {
+    const y = i * 30 + 6, dica = `data-dica="${a.k} · ${a.n}\nDuração: ${a.dur} dias\nDo dia ${a.es} ao ${a.ef}\nFolga: ${a.folga} dias"`;
+    return `<text x="0" y="${y + 14}">${a.k}  ${a.n}</text>` +
+      (a.folga ? `<rect x="${x(a.ef)}" y="${y}" width="${x(a.lf) - x(a.ef)}" height="19" fill="var(--muted)" opacity=".6" ${dica}/>` : "") +
+      `<rect x="${x(a.es)}" y="${y}" width="${x(a.ef) - x(a.es) - 2}" height="19" rx="4" fill="var(--${a.folga ? "blue" : "crit"})" ${dica}/>`; }).join("") + "</svg>";
+  $("cpmRes").innerHTML = `Prazo do projeto: <b>${fim} dias</b>${fim > 99 ? ` (+${fim - 99} sobre os 99 originais)` : ""}. Caminho crítico: <b>${Object.values(t).filter(a => !a.folga).map(a => a.k).join(" → ")}</b>.`;
+}
+
+const EVM = [["plan","% físico planejado",1,100,60],["real","% físico realizado",1,100,45],["ac","Custo real (R$ mil)",100,2500,1100]];
+function evm() {
+  const BAC = 2e6, p = +$("plan").value / 100, r = +$("real").value / 100, ac = +$("ac").value * 1000;
+  $("plant").textContent = num(p * 100) + "%"; $("realt").textContent = num(r * 100) + "%"; $("act").textContent = "R$ " + num(ac / 1000) + " mil";
+  const ev = BAC * r, spi = r / p, cpi = ev / ac;
+  $("evmRes").innerHTML = `SPI (prazo): <b>${nd(spi)}</b> · CPI (custo): <b>${nd(cpi)}</b><br>Custo final estimado: <b>R$ ${num(ac + BAC - ev)}</b> (otimista) ou <b>R$ ${num(BAC / cpi)}</b> (tendência).`;
+}
+
+function desenha() {
+  const f = {reg: $("fReg").value, emp: $("fEmp").value, tipo: $("fTipo").value};
+  const l = obras.filter(o => Object.entries(f).every(([k, v]) => !v || o[k] === v));
+  const ex = l.filter(o => o.status === "Em execução"), co = l.filter(o => o.status === "Concluída");
+  $("kpis").innerHTML = [["Obras", `${l.length}`], ["CAPEX orçado", mi(soma(l.map(o => o.capex)))], ["Custo realizado", mi(soma(l.map(o => o.ac)))],
+    ["SPI (prazo)", nd(spiDe(ex))], ["CPI (custo)", nd(soma(ex.map(o => o.ev)) / soma(ex.map(o => o.ac)))],
+    ["Atrasadas (SPI < 0,9)", `${ex.filter(o => o.spi < .9).length} de ${ex.length}`],
+    ["No prazo regulatório", `${co.filter(o => o.fim <= o.prazo).length} de ${co.length}`]]
+    .map(([a, b]) => `<div class="card"><span>${a}</span><b>${b}</b></div>`).join("");
+  curvaS(l); barrasSpi("spiReg", ex, "reg"); barrasSpi("spiEmp", ex, "emp"); tabela(ex); equipes();
+}
+
+for (const [id, k, todos] of [["fReg","reg","Todas"],["fEmp","emp","Todas"],["fTipo","tipo","Todos"]]) {
+  $(id).innerHTML = `<option value="">${todos}</option>` + [...new Set(obras.map(o => o[k]))].sort().map(v => `<option>${v}</option>`).join("");
+  $(id).onchange = desenha;
+}
+$("atrasos").innerHTML = ATIV.map(([k, n], i) => `<div class="sim"><label for="a${i}">${k} · ${n}</label><input type="range" id="a${i}" min="0" max="40" value="0"><span id="at${i}"></span></div>`).join("");
+ATIV.forEach((_, i) => $("a" + i).oninput = cpm);
+$("evm").innerHTML = EVM.map(([id, n, a, b, v]) => `<div class="sim"><label for="${id}">${n}</label><input type="range" id="${id}" min="${a}" max="${b}" value="${v}"><span id="${id}t"></span></div>`).join("");
+EVM.forEach(([id]) => $(id).oninput = evm);
+$("prazo").oninput = equipes;
+$("limpar").onclick = () => { ["fReg","fEmp","fTipo"].forEach(i => $(i).value = ""); $("prazo").value = 3;
+  ATIV.forEach((_, i) => $("a" + i).value = 0); EVM.forEach(([id,,,, v]) => $(id).value = v); desenha(); cpm(); evm(); };
+document.addEventListener("pointermove", e => {
+  const el = e.target.closest("[data-dica]"), d = $("dica");
+  d.style.display = el ? "block" : "none";
+  if (el) { d.textContent = el.dataset.dica;
+    d.style.left = Math.min(e.clientX + 12, innerWidth - d.offsetWidth - 8) + "px"; d.style.top = e.clientY + 14 + "px"; }
+});
+desenha(); cpm(); evm();
+</script>
+</body>
+</html>
